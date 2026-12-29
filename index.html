@@ -34,11 +34,21 @@ button[hidden] { display:none; }
 @keyframes subir { from { opacity:0; filter: blur(6px); } }
 @keyframes ola { 50% { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .letra { animation:none; } }
+#marco { position:relative; height:60vh; margin-bottom:18px; border-radius:16px; overflow:hidden; display:none; box-shadow:0 0 25px rgba(255,166,231,.35); }
+#marco .foto { position:absolute; inset:0; width:100%; height:100%; max-height:none; margin:0; object-fit:cover; border-radius:0; opacity:0; transition:opacity 1s ease-in-out; }
+#marco .foto.activa { opacity:1; }
+/* movimiento mientras la foto está fija: dura más que el cambio para que no salte al fundirse */
+#marco .foto.mueve { animation: acercar 6s linear both; }
+#marco .foto.mueve.alterna { animation-name: alejar; }
+@keyframes acercar { from { transform:scale(1); } to { transform:scale(1.18) translate(-3%,-2%); } }
+@keyframes alejar { from { transform:scale(1.18) translate(3%,2%); } to { transform:scale(1); } }
+#marco.pausa .foto { animation-play-state:paused; }
+@media (prefers-reduced-motion: reduce) { #marco .foto.mueve { animation:none; } }
 </style>
 </head>
 <body>
 <div class="container">
-  <img id="vibeImage" src="1.jpeg" alt="foto" style="display:none">
+  <div id="marco"><img class="foto" alt="foto"><img class="foto" alt=""></div>
   <h1 id="verso">Dame click piciosa &lt;3</h1>
   <button id="sync" hidden>Sincronizar letra (luego tecla M o este botón)</button>
 </div>
@@ -47,12 +57,14 @@ button[hidden] { display:none; }
 
 <script>
 const images = Array.from({ length: 11 }, (_, i) => `${i + 1}.jpeg`);
-const imageEl = document.getElementById("vibeImage");
+const marco = document.getElementById("marco");
+const capas = marco.querySelectorAll(".foto");
+images.forEach(src => { new Image().src = src; });   // precarga para que no parpadee
 const versoEl = document.getElementById("verso");
 const music = document.getElementById("bgMusic");
 
 let letra = [], lineas = [], marcas = [], modoSync = false;
-let actual = null, imageIndex = 0, started = false;
+let actual = null, started = false;
 const boton = document.getElementById("sync");
 
 const leerLrc = t => t.split("\n")
@@ -101,15 +113,28 @@ function mostrarVerso(texto) {
 const BPM = 124, PULSOS = 8, DESFASE = 0;   // DESFASE: segundo en que cae el primer pulso
 const DURACION = PULSOS * 60 / BPM;          // 3.87 s
 
+let capa = 0, fotoPuesta = -1, cambios = 0;
+
+async function cambiarFoto(n) {
+  fotoPuesta = n;
+  const nueva = capas[1 - capa], vieja = capas[capa];
+  nueva.src = images[n];
+  try { await nueva.decode(); } catch { return; }   // espera a que cargue
+  nueva.classList.remove("mueve", "alterna");
+  void nueva.offsetWidth;
+  nueva.classList.add("mueve");
+  if (cambios++ % 2) nueva.classList.add("alterna");
+  nueva.classList.add("activa");
+  vieja.classList.remove("activa");
+  capa = 1 - capa;
+}
+
 function actualizarFoto() {
   if (started) {
+    marco.style.display = "block";
+    marco.classList.toggle("pausa", music.paused);
     const n = Math.floor(Math.max(0, music.currentTime - DESFASE) / DURACION) % images.length;
-    if (n !== imageIndex || imageEl.style.display === "none") {
-      imageIndex = n;
-      imageEl.src = images[n];
-      imageEl.style.display = "block";
-      animar(imageEl);
-    }
+    if (n !== fotoPuesta) cambiarFoto(n);
   }
   requestAnimationFrame(actualizarFoto);
 }
