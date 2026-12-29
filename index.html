@@ -52,7 +52,7 @@ const versoEl = document.getElementById("verso");
 const music = document.getElementById("bgMusic");
 
 let letra = [], lineas = [], marcas = [], modoSync = false;
-let actual = null, imageIndex = 0, started = false, ultimoCambio = 0;
+let actual = null, imageIndex = 0, started = false;
 const boton = document.getElementById("sync");
 
 const leerLrc = t => t.split("\n")
@@ -97,13 +97,23 @@ function mostrarVerso(texto) {
   });
 }
 
-function siguienteImagen() {
-  imageEl.src = images[imageIndex];
-  imageIndex = (imageIndex + 1) % images.length;
-  imageEl.style.display = "block";
-  animar(imageEl);
-  ultimoCambio = music.currentTime;
+// Ritmo: cada foto dura 8 pulsos (2 compases de 4/4)
+const BPM = 124, PULSOS = 8, DESFASE = 0;   // DESFASE: segundo en que cae el primer pulso
+const DURACION = PULSOS * 60 / BPM;          // 3.87 s
+
+function actualizarFoto() {
+  if (started) {
+    const n = Math.floor(Math.max(0, music.currentTime - DESFASE) / DURACION) % images.length;
+    if (n !== imageIndex || imageEl.style.display === "none") {
+      imageIndex = n;
+      imageEl.src = images[n];
+      imageEl.style.display = "block";
+      animar(imageEl);
+    }
+  }
+  requestAnimationFrame(actualizarFoto);
 }
+actualizarFoto();
 
 function iniciar() {
   started = true;
@@ -116,7 +126,6 @@ document.body.addEventListener("click", () => {
   if (!started) {
     iniciar();
     mostrarVerso(letra.length ? "♡" : "Falta letra.lrc");
-    siguienteImagen();
   } else {
     music.paused ? music.play() : music.pause();
   }
@@ -166,7 +175,6 @@ function descargar() {
 }
 
 music.addEventListener("timeupdate", () => {
-  if (music.currentTime - ultimoCambio >= 4.7 || music.currentTime < ultimoCambio) siguienteImagen();
   if (modoSync || !letra.length) return;
   const v = letra.filter(x => x.t <= music.currentTime).pop();
   if (v === actual) return;
