@@ -29,6 +29,11 @@ h1 { font-size: 1.2rem; line-height: 1.6; margin: 0; min-height: 3.2em; white-sp
 @media (prefers-reduced-motion: reduce) { .entra { animation: none; } }
 button { display:block; margin:16px auto 0; padding:8px 16px; border:0; border-radius:10px; background:#FFA6E7; color:#000; font:inherit; cursor:pointer; }
 button[hidden] { display:none; }
+.palabra { display:inline-block; }
+.letra { display:inline-block; text-shadow:0 0 8px #c4123f, 0 0 18px #FFA6E7; animation: subir .6s ease both, ola 2.4s ease-in-out infinite; }
+@keyframes subir { from { opacity:0; filter: blur(6px); } }
+@keyframes ola { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .letra { animation:none; } }
 </style>
 </head>
 <body>
@@ -41,7 +46,7 @@ button[hidden] { display:none; }
 <audio id="bgMusic" src="cancion.mp3" preload="auto"></audio>
 
 <script>
-const images = ["1.jpeg","2.jpeg","3.jpeg","4.jpeg","5.jpeg","6.jpeg","7.jpeg"];
+const images = Array.from({ length: 11 }, (_, i) => `${i + 1}.jpeg`);
 const imageEl = document.getElementById("vibeImage");
 const versoEl = document.getElementById("verso");
 const music = document.getElementById("bgMusic");
@@ -72,9 +77,24 @@ function animar(el) {
   el.classList.add("entra");
 }
 
+// Efecto de ola: cada letra aparece y flota con un pequeño retraso
 function mostrarVerso(texto) {
-  versoEl.textContent = texto;
-  animar(versoEl);
+  versoEl.textContent = "";
+  let n = 0;
+  texto.split(" ").forEach((palabra, i) => {
+    if (i) versoEl.append(" ");
+    const grupo = document.createElement("span");
+    grupo.className = "palabra";
+    for (const c of palabra) {
+      const span = document.createElement("span");
+      span.className = "letra";
+      span.textContent = c;
+      span.style.animationDelay = `${n * 0.04}s, ${n * 0.08}s`;
+      n++;
+      grupo.append(span);
+    }
+    versoEl.append(grupo);
+  });
 }
 
 function siguienteImagen() {
