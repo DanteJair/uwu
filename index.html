@@ -3,211 +3,158 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link rel="icon" type="image/png" href="1.JPG">
-<title>unclick+</title>
-
+<link rel="icon" type="image/jpeg" href="1.jpeg">
+<title>Cherry Waves</title>
 <style>
-* {
-  box-sizing: border-box;
-}
-
+* { box-sizing: border-box; }
 body {
-  margin: 0;
-  min-height: 100vh;
-  background-image: url("fondo.gif");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  background-color: rgba(0,0,0,0.4);
+  margin: 0; min-height: 100vh; padding: 20px;
+  background: rgba(0,0,0,0.4) url("fondo.gif") center / cover no-repeat fixed;
   background-blend-mode: darken;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: "Tahoma";
-  color: #FFA6E7;
-  cursor: pointer;
-  padding: 20px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: Tahoma, sans-serif; color: #FFA6E7; cursor: pointer;
 }
-
 .container {
-  text-align: center;
-  width: 100%;
-  max-width: 600px;
-  padding: 24px;
-  border-radius: 20px;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 0 40px rgba(0,0,0,0.6);
+  text-align: center; width: 100%; max-width: 600px; padding: 24px;
+  border-radius: 20px; background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(6px); box-shadow: 0 0 40px rgba(0,0,0,0.6);
 }
-
 img {
-  max-width: 100%;
-  max-height: 85vh;
-  width: auto;
-  height: auto;
-  display: block;
-  margin: 0 auto 18px auto;
-  object-fit: contain;
-  border-radius: 16px;
+  max-width: 100%; max-height: 70vh; display: block;
+  margin: 0 auto 18px; border-radius: 16px;
 }
-
-h1, h2 {
-  font-size: 1.1rem;
-  line-height: 1.6;
-  margin: 0;
-  white-space: pre-line;
-}
+h1 { font-size: 1.2rem; line-height: 1.6; margin: 0; min-height: 3.2em; white-space: pre-line; }
+.entra { animation: entra .8s ease both; }
+@keyframes entra { from { opacity:0; transform: translateY(18px) scale(.96); filter: blur(6px); } }
+@media (prefers-reduced-motion: reduce) { .entra { animation: none; } }
+button { display:block; margin:16px auto 0; padding:8px 16px; border:0; border-radius:10px; background:#FFA6E7; color:#000; font:inherit; cursor:pointer; }
+button[hidden] { display:none; }
 </style>
 </head>
-
-<body onclick="changeVibe()">
-
+<body>
 <div class="container">
-
-<img id="vibeImage" src="1.jpeg" alt="vibe image" style="display:none;" />
-
-<h1 id="phrase">Dame click piciosa &lt;3</h1>
-
-<h2 id="poem" style="display:none;">
-Un post de apreciación.
-</h2>
-
+  <img id="vibeImage" src="1.jpeg" alt="foto" style="display:none">
+  <h1 id="verso">Dame click piciosa &lt;3</h1>
+  <button id="sync" hidden>Sincronizar letra (luego tecla M o este botón)</button>
 </div>
 
-<audio id="bgMusic" src="cancion.mp3"></audio>
+<audio id="bgMusic" src="cancion.mp3" preload="auto"></audio>
 
 <script>
-
-const phrases = [
-  "Feliz 14 de febrero amogcito 👩🏻‍❤️‍💋‍👩🏽",
-  "Eres mi baile inolvidable. 💃🏼",
-  "Eres mi Lebenslangerschicksalsschatz. 🍍",
-  "Eres mi persona favorita. ❣️",
-  "Si esto fuera Minecraft, pondría mi cama a tu lado. 🫶🏼",
-  "Estamos hechos de partículas que han existido desde que surgió el universo \n Me gusta pensar que esos átomos viajaron 14 mil millones de años a través del tiempo y el espacio para crearnos, \n para que estemos juntos y completos el uno junto al otro. ✨",
-  "Always ❤️"
-];
-
-const images = [
-  "1.jpeg",
-  "2.jpeg",
-  "3.jpeg",
-  "4.jpeg",
-  "5.jpeg",
-  "6.jpeg",
-  "7.jpeg",
-  "8.jpeg",
-  "9.jpeg",
-  "10.jpeg",
-  "11.jpeg"
-];
-
-const phraseEl = document.getElementById("phrase");
-const poemEl = document.getElementById("poem");
+const images = ["1.jpeg","2.jpeg","3.jpeg","4.jpeg","5.jpeg","6.jpeg","7.jpeg"];
 const imageEl = document.getElementById("vibeImage");
+const versoEl = document.getElementById("verso");
 const music = document.getElementById("bgMusic");
 
-let musicStarted = false;
-let showing = "intro";
-let phraseIndex = 0;
-let imageIndex = 0;
-let orderedMode = true;
+let letra = [], lineas = [], marcas = [], modoSync = false;
+let actual = null, imageIndex = 0, started = false, ultimoCambio = 0;
+const boton = document.getElementById("sync");
 
-const fullPoem = poemEl.textContent;
-poemEl.textContent = "";
+const leerLrc = t => t.split("\n")
+  .map(r => r.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)/))
+  .filter(Boolean)
+  .map(m => ({ t: +m[1] * 60 + +m[2], texto: m[3].trim() }))
+  .sort((a, b) => a.t - b.t);
 
-// Efecto máquina de escribir
-function typeWriter(text, element, speed = 18) {
-  let i = 0;
-  element.textContent = "";
+const leer = nombre => fetch(nombre).then(r => r.ok ? r.text() : "").catch(() => "");
 
-  function typing() {
-    if (i < text.length) {
-      element.textContent += text.charAt(i);
-      i++;
-      setTimeout(typing, speed);
-    }
-  }
+// Usa letra.lrc; si aún no existe, carga letra.txt para sincronizarla
+(async () => {
+  letra = leerLrc(await leer("letra.lrc"));
+  if (letra.length) return;
+  lineas = (await leer("letra.txt")).split("\n").map(x => x.trim()).filter(Boolean);
+  if (lineas.length) boton.hidden = false;
+})();
 
-  typing();
+function animar(el) {
+  el.classList.remove("entra");
+  void el.offsetWidth;   // reinicia la animación
+  el.classList.add("entra");
 }
 
-function changeVibe() {
-
-  if (!musicStarted) {
-    music.volume = 0.5;
-    music.play();
-    music.loop = true;
-    musicStarted = true;
-  }
-
-  // INTRO → POEMA
-  if (showing === "intro") {
-    phraseEl.style.display = "none";
-    poemEl.style.display = "block";
-    typeWriter(fullPoem, poemEl, 15);
-    showing = "poem";
-    return;
-  }
-
-  // POEMA → PRIMERA IMAGEN
-  if (showing === "poem") {
-    poemEl.style.display = "none";
-
-    imageEl.src = images[imageIndex];
-    imageEl.style.display = "block";
-
-    imageIndex++;
-    showing = "image";
-    return;
-  }
-
-  // IMAGEN → TEXTO
-  if (showing === "image") {
-    imageEl.style.display = "none";
-
-    // TEXTO EN ORDEN O RANDOM
-    if (orderedMode) {
-      phraseEl.textContent = phrases[phraseIndex];
-      phraseIndex++;
-    } else {
-      phraseEl.textContent =
-        phrases[Math.floor(Math.random() * phrases.length)];
-    }
-
-    phraseEl.style.display = "block";
-    showing = "text";
-  } 
-
-  // TEXTO → IMAGEN
-  else {
-    phraseEl.style.display = "none";
-
-    // IMÁGENES EN ORDEN O RANDOM
-    if (orderedMode) {
-      imageEl.src = images[imageIndex];
-      imageIndex++;
-    } else {
-      imageEl.src =
-        images[Math.floor(Math.random() * images.length)];
-    }
-
-    imageEl.style.display = "block";
-    showing = "image";
-  }
-
-  // 🔥 CUANDO SE ACABA TODO → RANDOM
-  if (
-    orderedMode &&
-    phraseIndex >= phrases.length &&
-    imageIndex >= images.length
-  ) {
-    orderedMode = false;
-  }
+function mostrarVerso(texto) {
+  versoEl.textContent = texto;
+  animar(versoEl);
 }
 
+function siguienteImagen() {
+  imageEl.src = images[imageIndex];
+  imageIndex = (imageIndex + 1) % images.length;
+  imageEl.style.display = "block";
+  animar(imageEl);
+  ultimoCambio = music.currentTime;
+}
+
+function iniciar() {
+  started = true;
+  music.volume = 0.4;
+  music.play().catch(() => { started = false; mostrarVerso("Falta cancion.mp3"); });
+}
+
+document.body.addEventListener("click", () => {
+  if (modoSync) return;
+  if (!started) {
+    iniciar();
+    mostrarVerso(letra.length ? "♡" : "Falta letra.lrc");
+    siguienteImagen();
+  } else {
+    music.paused ? music.play() : music.pause();
+  }
+});
+
+boton.addEventListener("click", e => {
+  e.stopPropagation();
+  boton.blur();
+  if (modoSync) return marcar();
+  modoSync = true;
+  marcas = [];
+  music.currentTime = 0;
+  iniciar();
+  boton.textContent = "Marcar verso (M)";
+  mostrarVerso("Sigue: " + lineas[0]);
+});
+
+function marcar() {
+  if (!modoSync) return;
+  marcas.push({ t: music.currentTime, texto: lineas[marcas.length] });
+  if (marcas.length < lineas.length) return mostrarVerso("Sigue: " + lineas[marcas.length]);
+  modoSync = false;
+  letra = marcas;
+  boton.hidden = true;
+  descargar();
+  mostrarVerso("Listo, sube letra.lrc a tu repositorio");
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key.toLowerCase() === "m") marcar();
+});
+
+function descargar() {
+  const lrc = marcas.map(v => {
+    const c = Math.round(v.t * 100);
+    const m = String(Math.floor(c / 6000)).padStart(2, "0");
+    const s = ((c % 6000) / 100).toFixed(2).padStart(5, "0");
+    return `[${m}:${s}]${v.texto}`;
+  }).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lrc], { type: "text/plain" }));
+  a.download = "letra.lrc";
+  a.addEventListener("click", e => e.stopPropagation());
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+music.addEventListener("timeupdate", () => {
+  if (music.currentTime - ultimoCambio >= 4.7 || music.currentTime < ultimoCambio) siguienteImagen();
+  if (modoSync || !letra.length) return;
+  const v = letra.filter(x => x.t <= music.currentTime).pop();
+  if (v === actual) return;
+  actual = v;
+  mostrarVerso(v ? v.texto : "♡");
+});
+
+music.addEventListener("ended", () => { music.currentTime = 0; if (!modoSync) music.play(); });
 </script>
-
 </body>
 </html>
